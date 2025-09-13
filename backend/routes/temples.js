@@ -4,7 +4,7 @@ const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
 const Temple = require("../models/Temple"); // your mongoose model
-
+const checkApiKey = require('../middleware/checkApiKey');
 // Ensure uploads folder exists
 const uploadFolder = path.join(__dirname, "../uploads");
 if (!fs.existsSync(uploadFolder)) {
@@ -24,7 +24,7 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // POST temple with PDF
-router.post("/", upload.single("pdf"), async (req, res) => {
+router.post("/", checkApiKey,upload.single("pdf"), async (req, res) => {
   try {
     const { name, location, address, description, nearbyPlaces, rules } = req.body;
 
@@ -93,7 +93,7 @@ router.get("/location/:place", async (req, res) => {
   }
 });
 // DELETE temple by ID// DELETE temple by ID
-router.delete("/:id", async (req, res) => {
+router.delete("/:id",checkApiKey, async (req, res) => {
   try {
     const { id } = req.params;
     const temple = await Temple.findById(id);
@@ -119,7 +119,7 @@ router.delete("/:id", async (req, res) => {
 });
 
 // UPDATE PDF of a temple by ID
-router.patch("/:id/pdf", upload.single("pdf"), async (req, res) => {
+router.patch("/:id/pdf", checkApiKey,upload.single("pdf"), async (req, res) => {
   try {
     const { id } = req.params;
     const temple = await Temple.findById(id);
