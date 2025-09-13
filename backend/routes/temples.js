@@ -26,17 +26,38 @@ const upload = multer({ storage });
 // POST temple with PDF
 router.post("/", upload.single("pdf"), async (req, res) => {
   try {
-    const { name, location, address, description, nearbyPlaces } = req.body;
+    const { name, location, address, description, nearbyPlaces, rules } = req.body;
+
     const pdfPath = req.file ? "/uploads/" + req.file.filename : null;
+
+    // Handle nearbyPlaces safely
+    let nearby = [];
+    if (nearbyPlaces) {
+      try {
+        nearby = JSON.parse(nearbyPlaces); // try JSON
+      } catch (err) {
+        nearby = []; // if parsing fails, just use empty array
+      }
+    }
+
+    // Handle rules safely
+    let rulesArray = [];
+    if (rules) {
+      try {
+        rulesArray = JSON.parse(rules);
+      } catch (err) {
+        rulesArray = []; // default to empty if not valid JSON
+      }
+    }
 
     const newTemple = new Temple({
       name,
       location,
       address,
       description,
-      pdfPath,
-      // If nearbyPlaces is provided, parse it, otherwise default to []
-      nearbyPlaces: nearbyPlaces ? JSON.parse(nearbyPlaces) : []
+      nearbyPlaces: nearby,
+      rules: rulesArray,
+      pdfPath
     });
 
     const savedTemple = await newTemple.save();
@@ -45,6 +66,8 @@ router.post("/", upload.single("pdf"), async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+
 // GET all temples
 router.get("/", async (req, res) => {
   try {
@@ -69,7 +92,7 @@ router.get("/location/:place", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-// DELETE temple by ID
+// DELETE temple by ID// DELETE temple by ID
 router.delete("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -81,18 +104,20 @@ router.delete("/:id", async (req, res) => {
 
     // Delete PDF file if exists
     if (temple.pdfPath) {
-      const pdfFullPath = path.join(__dirname, "..", temple.pdfPath);
+      // remove leading "/" to make path.join work correctly
+      const pdfFullPath = path.join(__dirname, "..", temple.pdfPath.replace(/^\//, ""));
       if (fs.existsSync(pdfFullPath)) {
         fs.unlinkSync(pdfFullPath);
       }
     }
 
     await temple.deleteOne(); // remove document from MongoDB
-    res.json({ message: "Temple deleted successfully" });
+    res.json({ message: "Temple and PDF deleted successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
 // UPDATE PDF of a temple by ID
 router.patch("/:id/pdf", upload.single("pdf"), async (req, res) => {
   try {

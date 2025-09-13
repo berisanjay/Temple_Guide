@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+
 const templeSchema = new mongoose.Schema({
   name: { type: String, required: true },
   location: { type: String, required: true },
@@ -8,13 +9,28 @@ const templeSchema = new mongoose.Schema({
   nearbyPlaces: {
     type: [
       {
-        name: String,
-        googleMapsLink: String
+        name: { type: String, required: true },
+        googleMapsLink: { type: String, required: true }
       }
     ],
-    default: []   // 👈 if nothing sent, it becomes empty array automatically
+    default: [], // always an array
+    validate: {
+      validator: function(arr) {
+        return Array.isArray(arr);
+      },
+      message: "nearbyPlaces must be a valid array"
+    }
+  },
+  rules: {
+    type: [String],
+    default: [],
+    validate: {
+      validator: function(arr) {
+        return Array.isArray(arr);
+      },
+      message: "rules must be a valid array"
+    }
   }
 }, { timestamps: true });
-
 
 module.exports = mongoose.model("Temple", templeSchema);
