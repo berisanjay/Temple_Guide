@@ -69,6 +69,61 @@ router.get("/location/:place", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// DELETE temple by ID
+router.delete("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const temple = await Temple.findById(id);
+
+    if (!temple) {
+      return res.status(404).json({ message: "Temple not found" });
+    }
+
+    // Delete PDF file if exists
+    if (temple.pdfPath) {
+      const pdfFullPath = path.join(__dirname, "..", temple.pdfPath);
+      if (fs.existsSync(pdfFullPath)) {
+        fs.unlinkSync(pdfFullPath);
+      }
+    }
+
+    await temple.deleteOne(); // remove document from MongoDB
+    res.json({ message: "Temple deleted successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// UPDATE PDF of a temple by ID
+router.patch("/:id/pdf", upload.single("pdf"), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const temple = await Temple.findById(id);
+
+    if (!temple) {
+      return res.status(404).json({ message: "Temple not found" });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ message: "No PDF file uploaded" });
+    }
+
+    // Delete old PDF if exists
+    if (temple.pdfPath) {
+      const oldPdfPath = path.join(__dirname, "..", temple.pdfPath);
+      if (fs.existsSync(oldPdfPath)) {
+        fs.unlinkSync(oldPdfPath);
+      }
+    }
+
+    // Update with new PDF
+    temple.pdfPath = "/uploads/" + req.file.filename;
+    const updatedTemple = await temple.save();
+
+    res.json({ message: "PDF updated successfully", temple: updatedTemple });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 
 module.exports = router;
