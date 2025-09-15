@@ -1,27 +1,25 @@
-const express = require("express");
-const router = express.Router();
-const Temple = require("../models/Temple");
-const askGemini = require("../services/gemini"); // your Gemini integration
-
 router.post("/", async (req, res) => {
+  const { question, templeId } = req.body;
+
+  if (!question) {
+    return res.status(400).json({ error: "Question required" });
+  }
+
   try {
-    const { question, templeId } = req.body;
+    let templeContext = "";
+    if (templeId) {
+      const temple = await Temple.findById(templeId).lean();
+      if (temple) {
+        templeContext = `Temple Info: Name: ${temple.name}, Location: ${temple.location}, Description: ${temple.description || "N/A"}.`;
+      }
+    }
 
-    // optional: fetch temple info to give context
-    const temple = await Temple.findById(templeId);
-
-    const prompt = `
-      Temple Name: ${temple.name}
-      Location: ${temple.location}
-      Description: ${temple.description}
-      Question: ${question}
-    `;
-
+    const prompt = `${templeContext}\n\nUser Question: ${question}\n\nAnswer with spiritual insights 🙏`;
     const answer = await askGemini(prompt);
+
     res.json({ answer });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error("Error in /ask:", err);
+    res.status(500).json({ error: "Server error" });
   }
 });
-
-module.exports = router;
