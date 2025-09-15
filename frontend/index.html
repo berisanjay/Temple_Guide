@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Temple Guide</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temple Finder 🛕</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>Temple Guide</h1>
-  <div>
-    <input id="searchName" type="text" placeholder="Search by temple name">
-    <input id="searchLocation" type="text" placeholder="Search by location">
+  <h1>Temple Finder 🛕</h1>
+
+  <div class="search-box">
+    <input type="text" id="location" placeholder="Enter location (required)">
+    <input type="text" id="name" placeholder="Enter temple name (optional)">
     <button onclick="searchTemples()">Search</button>
   </div>
+
   <div id="results"></div>
 
-  <script src="js/app.js"></script>
+  <script src="js/script.js"></script>
 </body>
 </html>

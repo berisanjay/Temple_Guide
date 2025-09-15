@@ -64,9 +64,7 @@ router.post("/", checkApiKey,upload.single("pdf"), async (req, res) => {
     res.status(201).json(savedTemple);
   } catch (err) {
     res.status(500).json({ error: err.message });
-  }
-});
-
+  }});
 
 // GET all temples
 router.get("/", async (req, res) => {
@@ -77,14 +75,31 @@ router.get("/", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
-// GET temples by location (e.g., Tirupati)
-router.get("/location/:place", async (req, res) => {
+
+// GET temples by search (location required, name optional)
+// Example: /api/temples/search?location=tirupati&name=govindaraja
+router.get("/search", async (req, res) => {
   try {
-    const { place } = req.params;
-    const temples = await Temple.find({ location: place });
+    const { name, location } = req.query;
+    let query = {};
+
+    // Match location (case-insensitive)
+    if (location) {
+      query.location = { $regex: new RegExp(location, "i") };
+    }
+
+    // Match name keywords (all must be present)
+    if (name) {
+      const keywords = name.split(" ").filter(Boolean);
+      query.$and = keywords.map(kw => ({
+        name: { $regex: new RegExp(kw, "i") }
+      }));
+    }
+
+    const temples = await Temple.find(query);
 
     if (temples.length === 0) {
-      return res.status(404).json({ message: "No temples found in this location" });
+      return res.status(404).json({ message: "No temples found" });
     }
 
     res.json(temples);
@@ -92,6 +107,8 @@ router.get("/location/:place", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+
 // DELETE temple by ID// DELETE temple by ID
 router.delete("/:id",checkApiKey, async (req, res) => {
   try {
