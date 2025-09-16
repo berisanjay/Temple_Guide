@@ -1,25 +1,22 @@
+// routes/ask.js
+import express from "express";
+import { askGemini } from "../services/gemini.js";
+
+const router = express.Router();
+
 router.post("/", async (req, res) => {
-  const { question, templeId } = req.body;
-
-  if (!question) {
-    return res.status(400).json({ error: "Question required" });
-  }
-
   try {
-    let templeContext = "";
-    if (templeId) {
-      const temple = await Temple.findById(templeId).lean();
-      if (temple) {
-        templeContext = `Temple Info: Name: ${temple.name}, Location: ${temple.location}, Description: ${temple.description || "N/A"}.`;
-      }
+    const { question } = req.body;
+    if (!question || !String(question).trim()) {
+      return res.status(400).json({ error: "Question is required" });
     }
 
-    const prompt = `${templeContext}\n\nUser Question: ${question}\n\nAnswer with spiritual insights 🙏`;
-    const answer = await askGemini(prompt);
-
+    const answer = await askGemini(question);
     res.json({ answer });
   } catch (err) {
-    console.error("Error in /ask:", err);
+    console.error("Ask route error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
+
+export default router;

@@ -1,36 +1,46 @@
-const mongoose = require("mongoose");
+// models/Temple.js
+import mongoose from "mongoose";
 
-const templeSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  location: { type: String, required: true },
-  address: String,
-  description: String,
-  pdfPath: String,
-  nearbyPlaces: {
-    type: [
-      {
-        name: { type: String, required: true },
-        googleMapsLink: { type: String, required: true }
-      }
-    ],
-    default: [], // always an array
-    validate: {
-      validator: function(arr) {
-        return Array.isArray(arr);
-      },
-      message: "nearbyPlaces must be a valid array"
-    }
+const nearbyPlaceSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    googleMapsLink: {
+      type: String,
+      required: true,
+      trim: true,
+      match: /^https?:\/\/(www\.)?google\.[a-z.]+\/maps/i,
+    },
   },
-  rules: {
-    type: [String],
-    default: [],
-    validate: {
-      validator: function(arr) {
-        return Array.isArray(arr);
-      },
-      message: "rules must be a valid array"
-    }
-  }
-}, { timestamps: true });
+  { _id: false }
+);
 
-module.exports = mongoose.model("Temple", templeSchema);
+const templeSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    location: { type: String, required: true, trim: true },
+    address: { type: String, trim: true },
+    description: { type: String, trim: true },
+    pdfPath: { type: String, trim: true },
+
+    nearbyPlaces: {
+      type: [nearbyPlaceSchema],
+      default: [],
+    },
+
+    rules: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.every((r) => typeof r === "string" && r.trim() !== ""),
+        message: "Each rule must be a non-empty string",
+      },
+    },
+  },
+  { timestamps: true }
+);
+
+// text index for faster name/location search
+templeSchema.index({ name: "text", location: "text" });
+
+const Temple = mongoose.model("Temple", templeSchema);
+export default Temple;

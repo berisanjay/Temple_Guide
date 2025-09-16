@@ -1,9 +1,9 @@
-function checkApiKey(req, res, next) {
+// middleware/checkApiKey.js
+export default function checkApiKey(req, res, next) {
   const apiKey = req.headers["x-api-key"];
-  if (apiKey && apiKey === process.env.ADMIN_API_KEY) {
-    return next();
+  // ensure env var name matches .env: ADMIN_API_KEY
+  if (!apiKey || apiKey !== process.env.ADMIN_API_KEY) {
+    return res.status(403).json({ error: "Forbidden: API key missing or invalid" });
   }
-  return res.status(403).json({ error: "Forbidden - Invalid API Key" });
+  next();
 }
-
-module.exports = checkApiKey;
