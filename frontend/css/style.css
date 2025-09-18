@@ -1,79 +1,96 @@
 body {
   font-family: Arial, sans-serif;
-  background: #fefefe;
+  background: #f4f4f9;
   color: #333;
+  margin: 0;
   padding: 20px;
 }
 
-h1 {
+.container {
+  max-width: 800px;
+  margin: auto;
   text-align: center;
-  margin-bottom: 30px;
+}
+
+h1 {
+  color: #4b0082;
 }
 
 .search-box {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 30px;
+  margin: 20px 0;
+  padding: 15px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
 }
 
 .search-box input {
-  padding: 10px;
-  width: 200px;
+  padding: 8px;
+  margin: 8px;
+  width: 80%;
+  max-width: 300px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
 }
 
 .search-box button {
-  padding: 10px 20px;
-  cursor: pointer;
-  background: #4CAF50;
-  color: white;
+  padding: 10px 16px;
+  background: #4b0082;
+  color: #fff;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
-#results {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.search-box button:hover {
+  background: #6a0dad;
 }
 
+/* Loader spinner */
+.loader {
+  margin: 20px 0;
+  text-align: center;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 4px solid #ccc;
+  border-top: 4px solid #4b0082;
+  border-radius: 50%;
+  margin: auto;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+/* Results */
 .temple {
-  border: 1px solid #ddd;
-  border-radius: 8px;
+  background: #fff;
+  margin: 15px 0;
   padding: 15px;
-  background: #fafafa;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  text-align: left;
 }
 
 .temple h3 {
+  color: #4b0082;
   margin-top: 0;
-  color: #2c3e50;
-}
-
-.temple ul {
-  padding-left: 20px;
 }
 
 .ask-btn {
   margin-top: 10px;
+  background: #ff9800;
+  color: #fff;
   padding: 8px 12px;
-  background-color: #2196F3;
-  color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
-.ask-input {
-  padding: 8px;
-  width: 80%;
-  margin-right: 5px;
-}
-
-.ask-submit {
-  padding: 8px 12px;
-  background-color: #FF9800;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
+.ask-btn:hover {
+  background: #e68a00;
 }

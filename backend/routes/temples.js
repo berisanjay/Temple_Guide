@@ -1,177 +1,134 @@
-// routes/temples.js
 import express from "express";
 import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { spawn } from "child_process";
 import Temple from "../models/Temple.js";
 import checkApiKey from "../middleware/checkApiKey.js";
 
 const router = express.Router();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// ensure uploads folder exists
+// Ensure uploads folder exists
 const uploadFolder = path.join(__dirname, "../uploads");
-if (!fs.existsSync(uploadFolder)) {
-  fs.mkdirSync(uploadFolder, { recursive: true });
-}
+if (!fs.existsSync(uploadFolder)) fs.mkdirSync(uploadFolder, { recursive: true });
 
-// multer storage & fileFilter (allow only PDF)
+// Multer storage & file filter
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadFolder),
-  filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`),
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, `${uniqueSuffix}.pdf`);
+  },
 });
-
-function pdfFileFilter(req, file, cb) {
-  const isPdf = file.mimetype === "application/pdf" || file.originalname.toLowerCase().endsWith(".pdf");
-  if (!isPdf) {
-    return cb(new Error("Only PDF files are allowed"));
-  }
-  cb(null, true);
-}
-
+const pdfFileFilter = (req, file, cb) => {
+  file.mimetype === "application/pdf"
+    ? cb(null, true)
+    : cb(new Error("Only PDF files are allowed"));
+};
 const upload = multer({
   storage,
   fileFilter: pdfFileFilter,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
 });
 
-// helper: parse JSON if needed
-function parseMaybeJSON(val) {
-  if (!val) return [];
-  if (Array.isArray(val)) return val;
-  if (typeof val === "string") {
-    try {
-      const parsed = JSON.parse(val);
-      return parsed;
-    } catch {
-      // if it's a comma-separated list, optionally split
-      return [];
-    }
-  }
-  return [];
-}
+// Helper: run Python script as a Promise
+const runPythonEmbed = (scriptPath, pdfPath, templeId) => {
+  return new Promise((resolve, reject) => {
+    const pythonProcess = spawn("python", [scriptPath, pdfPath, templeId]);
 
-// POST create temple (with optional PDF)
+    pythonProcess.stdout.on("data", (data) =>
+      console.log(`Python stdout: ${data.toString()}`)
+    );
+    pythonProcess.stderr.on("data", (data) =>
+      console.error(`Python stderr: ${data.toString()}`)
+    );
+
+    pythonProcess.on("close", (code) => {
+      console.log(`embedPdf.py exited with code ${code}`);
+      if (code === 0) resolve();
+      else reject(new Error(`Python script exited with code ${code}`));
+    });
+
+    pythonProcess.on("error", (err) => reject(err));
+  });
+};
+
+// POST create temple with PDF upload + Chroma embedding
 router.post("/", checkApiKey, upload.single("pdf"), async (req, res) => {
   try {
-    const { name, location, address, description } = req.body;
-    let { nearbyPlaces, rules } = req.body;
+    const { name, location, address, description, nearbyPlaces, rules } = req.body;
 
-    if (!name || !String(name).trim() || !location || !String(location).trim()) {
-      return res.status(400).json({ error: "Name and location are required" });
+    // Parse nearbyPlaces and rules
+    let parsedNearby = [];
+    let parsedRules = [];
+    try {
+      parsedNearby =
+        typeof nearbyPlaces === "string" ? JSON.parse(nearbyPlaces) : nearbyPlaces || [];
+      parsedRules = typeof rules === "string" ? JSON.parse(rules) : rules || [];
+    } catch (err) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid JSON in nearbyPlaces or rules" });
     }
 
-    nearbyPlaces = parseMaybeJSON(nearbyPlaces);
-    rules = parseMaybeJSON(rules);
-
-    const pdfPath = req.file ? `/uploads/${req.file.filename}` : null;
-
+    // Create temple document and save immediately
     const newTemple = new Temple({
-      name: String(name).trim(),
-      location: String(location).trim(),
-      address: address ? String(address).trim() : undefined,
-      description: description ? String(description).trim() : undefined,
-      nearbyPlaces,
-      rules,
-      pdfPath,
+      name: name.trim(),
+      location: location.trim(),
+      address,
+      description,
+      nearbyPlaces: parsedNearby,
+      rules: parsedRules,
+      pdfPath: req.file ? `/uploads/${req.file.filename}` : null,
+      embeddingCollection: req.file ? `temple_${Date.now()}` : null, // Temporary collection name
     });
 
     const savedTemple = await newTemple.save();
-    res.status(201).json(savedTemple);
+
+    // If PDF uploaded, run Python script to embed
+    if (req.file) {
+      const scriptPath = path.join(__dirname, "../services/embedPdf.py"); // <- Make sure this path is correct
+      const fullPdfPath = path.resolve(uploadFolder, req.file.filename);
+
+      runPythonEmbed(scriptPath, fullPdfPath, savedTemple._id.toString())
+        .then(() => console.log(`PDF embedded for temple ${savedTemple._id}`))
+        .catch((err) => console.error("Error embedding PDF:", err));
+    }
+
+    // Respond immediately; embedding happens in background
+    res.status(201).json({ success: true, data: savedTemple });
   } catch (err) {
-    console.error("Create temple error:", err);
-    res.status(500).json({ error: "Failed to create temple" });
+    console.error("Error creating temple:", err);
+    res.status(500).json({ success: false, error: "Failed to create temple" });
   }
 });
 
-// GET all temples
-router.get("/", async (req, res) => {
-  try {
-    const temples = await Temple.find().sort({ createdAt: -1 });
-    res.json(temples);
-  } catch (err) {
-    console.error("Get temples error:", err);
-    res.status(500).json({ error: "Failed to fetch temples" });
-  }
-});
-
-// GET search (by name keywords and/or location)
+// GET search temples
 router.get("/search", async (req, res) => {
   try {
     const { name, location } = req.query;
     const query = {};
 
-    if (location) {
-      query.location = { $regex: new RegExp(location, "i") };
-    }
-
-    if (name) {
-      const keywords = String(name).split(/\s+/).filter(Boolean);
-      if (keywords.length > 0) {
-        query.$and = keywords.map((kw) => ({ name: { $regex: new RegExp(kw, "i") } }));
-      }
-    }
+    if (location) query.location = { $regex: location, $options: "i" };
+    if (name)
+      query.$or = [
+        { name: { $regex: name, $options: "i" } },
+        { description: { $regex: name, $options: "i" } },
+      ];
 
     const temples = await Temple.find(query);
-    if (!temples || temples.length === 0) {
-      return res.status(404).json({ error: "No temples found" });
-    }
-    res.json(temples);
+    if (!temples.length)
+      return res
+        .status(404)
+        .json({ success: false, error: "No temples found" });
+
+    res.json({ success: true, data: temples });
   } catch (err) {
-    console.error("Search temples error:", err);
-    res.status(500).json({ error: "Failed to search temples" });
-  }
-});
-
-// DELETE temple (and its PDF) by id
-router.delete("/:id", checkApiKey, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const temple = await Temple.findById(id);
-    if (!temple) return res.status(404).json({ error: "Temple not found" });
-
-    // remove PDF if exists
-    if (temple.pdfPath) {
-      const pdfFullPath = path.join(__dirname, "..", temple.pdfPath.replace(/^\//, ""));
-      if (fs.existsSync(pdfFullPath)) {
-        fs.unlinkSync(pdfFullPath);
-      }
-    }
-
-    await temple.deleteOne();
-    res.json({ message: "Temple and PDF (if any) deleted successfully" });
-  } catch (err) {
-    console.error("Delete temple error:", err);
-    res.status(500).json({ error: "Failed to delete temple" });
-  }
-});
-
-// PATCH update PDF for a temple
-router.patch("/:id/pdf", checkApiKey, upload.single("pdf"), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const temple = await Temple.findById(id);
-    if (!temple) return res.status(404).json({ error: "Temple not found" });
-
-    if (!req.file) return res.status(400).json({ error: "No PDF uploaded" });
-
-    // delete old pdf if present
-    if (temple.pdfPath) {
-      const oldPdfPath = path.join(__dirname, "..", temple.pdfPath.replace(/^\//, ""));
-      if (fs.existsSync(oldPdfPath)) {
-        fs.unlinkSync(oldPdfPath);
-      }
-    }
-
-    temple.pdfPath = `/uploads/${req.file.filename}`;
-    const updatedTemple = await temple.save();
-    res.json({ message: "PDF updated successfully", temple: updatedTemple });
-  } catch (err) {
-    console.error("Update PDF error:", err);
-    res.status(500).json({ error: "Failed to update PDF" });
+    console.error("Error searching temples:", err);
+    res.status(500).json({ success: false, error: "Failed to search temples" });
   }
 });
 

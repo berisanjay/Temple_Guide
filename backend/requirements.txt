@@ -1,0 +1,9 @@
+chromadb
+uvicorn
+fastapi
+pydantic
+requests
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-instrumentation
+opentelemetry-instrumentation-fastapi

@@ -1,33 +1,8 @@
 const Temple = require("../models/Temple");
+const { spawn } = require("child_process");
+const path = require("path");
 
-// Get temples with search
-exports.getTemples = async (req, res) => {
-  try {
-    const { name, location } = req.query;
-    let query = {};
-
-    if (name) query.name = { $regex: name, $options: "i" };
-    if (location) query.location = { $regex: location, $options: "i" };
-
-    const temples = await Temple.find(query);
-    res.json(temples);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-// Get temple by ID
-exports.getTempleById = async (req, res) => {
-  try {
-    const temple = await Temple.findById(req.params.id);
-    if (!temple) return res.status(404).json({ message: "Temple not found" });
-    res.json(temple);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-// Add a new temple
+// Add a new temple with optional PDF
 exports.addTemple = async (req, res) => {
   try {
     const { name, location, address, description, nearbyPlaces } = req.body;
@@ -43,6 +18,27 @@ exports.addTemple = async (req, res) => {
     });
 
     await temple.save();
+
+    // If PDF uploaded, call Python script to embed PDF
+    if (pdfPath) {
+      const scriptPath = path.join(__dirname, "../python/embedPdf.py");
+      const fullPdfPath = path.join(__dirname, "..", pdfPath);
+
+      const pythonProcess = spawn("python", [scriptPath, fullPdfPath, temple._id]);
+
+      pythonProcess.stdout.on("data", (data) => {
+        console.log(`Python stdout: ${data}`);
+      });
+
+      pythonProcess.stderr.on("data", (data) => {
+        console.error(`Python stderr: ${data}`);
+      });
+
+      pythonProcess.on("close", (code) => {
+        console.log(`embedPdf.py exited with code ${code}`);
+      });
+    }
+
     res.json(temple);
   } catch (err) {
     res.status(500).json({ error: err.message });

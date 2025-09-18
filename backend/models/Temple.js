@@ -22,10 +22,13 @@ const templeSchema = new mongoose.Schema(
     description: { type: String, trim: true },
     pdfPath: { type: String, trim: true },
 
-    nearbyPlaces: {
-      type: [nearbyPlaceSchema],
-      default: [],
-    },
+    nearbyPlaces: [
+  {
+    name: { type: String, required: true },
+    googleMapsLink: { type: String, required: false } // remove regex
+  }
+]
+,
 
     rules: {
       type: [String],

@@ -7,16 +7,34 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>Temple Finder 🛕</h1>
+  <div class="container">
+    <h1>Temple Finder 🛕</h1>
 
-  <div class="search-box">
-    <input type="text" id="location" placeholder="Enter location (required)">
-    <input type="text" id="name" placeholder="Enter temple name (optional)">
-    <button onclick="searchTemples()">Search</button>
+    <!-- Search Section -->
+    <div class="search-box">
+      <label for="location">Location (required):</label>
+      <input type="text" id="location" placeholder="e.g., Vrindavan, Chennai" required>
+
+      <label for="name">Temple Name (optional):</label>
+      <input type="text" id="name" placeholder="e.g., ISKCON, Kapaleeshwarar">
+
+      <button id="searchBtn">🔍 Search</button>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader" class="loader" style="display:none;">
+      <div class="spinner"></div>
+      <p>Searching temples... ⏳</p>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results"></div>
   </div>
 
-  <div id="results"></div>
-
   <script src="js/script.js"></script>
+  <script>
+    // Attach event instead of inline onclick
+    document.getElementById("searchBtn").addEventListener("click", searchTemples);
+  </script>
 </body>
 </html>
