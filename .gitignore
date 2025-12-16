@@ -16,3 +16,4 @@ backend/uploads/
 # OS junk
 .DS_Store
 Thumbs.db
+backend/config/*.json
