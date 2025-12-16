@@ -1,28 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Temple Finder 🛕</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css"/>
 </head>
 <body>
   <div class="container">
     <h1>Temple Finder 🛕</h1>
 
+    <!-- Messages -->
+    <div id="messages" aria-live="polite"></div>
+
     <!-- Search Section -->
     <div class="search-box">
       <label for="location">Location (required):</label>
-      <input type="text" id="location" placeholder="e.g., Vrindavan, Chennai" required>
+      <input type="text" id="location" placeholder="e.g., Vrindavan, Chennai" required/>
 
       <label for="name">Temple Name (optional):</label>
-      <input type="text" id="name" placeholder="e.g., ISKCON, Kapaleeshwarar">
+      <input type="text" id="name" placeholder="e.g., ISKCON, Kapaleeshwarar"/>
 
-      <button id="searchBtn">🔍 Search</button>
+      <button id="searchBtn" class="search-button">🔍 Search</button>
     </div>
 
     <!-- Loader -->
-    <div id="loader" class="loader" style="display:none;">
+    <div id="loader" class="loader">
       <div class="spinner"></div>
       <p>Searching temples... ⏳</p>
     </div>
@@ -32,9 +35,5 @@
   </div>
 
   <script src="js/script.js"></script>
-  <script>
-    // Attach event instead of inline onclick
-    document.getElementById("searchBtn").addEventListener("click", searchTemples);
-  </script>
 </body>
 </html>

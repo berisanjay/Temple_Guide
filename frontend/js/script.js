@@ -1,87 +1,139 @@
-// js/script.js
-
+// Search temples
 async function searchTemples() {
   const location = document.getElementById("location").value.trim();
   const name = document.getElementById("name").value.trim();
   const resultsDiv = document.getElementById("results");
+  const loader = document.getElementById("loader");
+  const searchBtn = document.getElementById("searchBtn");
 
   if (!location) {
-    alert("Please enter a location (required).");
+    showMessage("Please enter a location (required).", "error");
+    document.getElementById("location").focus();
     return;
   }
 
-  let url = `/api/temples/search?location=${encodeURIComponent(location)}`;
-  if (name) url += `&name=${encodeURIComponent(name)}`;
+  const params = new URLSearchParams({ location });
+  if (name) params.append("name", name);
+  const url = `/api/temples/search?${params.toString()}`;
 
   try {
-    resultsDiv.innerHTML = "<p>Searching temples... ⏳</p>";
+    loader.style.display = "block";
+    searchBtn.disabled = true;
+    resultsDiv.innerHTML = "";
+    clearMessages();
+
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
     const data = await res.json();
     const temples = data.data || [];
 
-    resultsDiv.innerHTML = "";
+    loader.style.display = "none";
+    searchBtn.disabled = false;
+
     if (temples.length === 0) {
-      resultsDiv.innerHTML = "<p>No temples found 🙏</p>";
+      showMessage("No temples found in this location 🙏", "info");
       return;
     }
 
-    temples.forEach(t => {
+    showMessage(`Found ${temples.length} temple${temples.length > 1 ? "s" : ""} 🛕`, "success");
+
+    temples.forEach((t, index) => {
       const templeDiv = document.createElement("div");
       templeDiv.className = "temple";
+      templeDiv.style.animationDelay = `${index * 0.1}s`;
 
-      // Nearby Places HTML
       const nearbyHtml = (t.nearbyPlaces?.length > 0)
-        ? `<ul>${t.nearbyPlaces.map(p => 
-            `<li>${p.name} - <a href="${p.googleMapsLink}" target="_blank" rel="noopener noreferrer">Map</a></li>`
+        ? `<ul>${t.nearbyPlaces.map(p =>
+            `<li>📍 ${p.name} - <a href="${p.googleMapsLink}" target="_blank" rel="noopener noreferrer">View on Map</a></li>`
           ).join("")}</ul>`
-        : "<ul><li>N/A</li></ul>";
+        : "<ul><li>No nearby places listed</li></ul>";
 
-      // Rules HTML
       const rulesHtml = (t.rules?.length > 0)
-        ? `<ul>${t.rules.map(r => `<li>${r}</li>`).join("")}</ul>`
-        : "<ul><li>N/A</li></ul>";
+        ? `<ul>${t.rules.map(r => `<li>📋 ${r}</li>`).join("")}</ul>`
+        : "<ul><li>No specific rules listed</li></ul>";
 
       templeDiv.innerHTML = `
         <h3>${t.name}</h3>
-        <p><b>Location:</b> ${t.location}</p>
-        <p><b>Address:</b> ${t.address || "N/A"}</p>
-        <p><b>Description:</b> ${t.description || "N/A"}</p>
-        <p><b>PDF:</b> ${t.pdfPath ? `<a href="${t.pdfPath}" target="_blank">View PDF</a>` : "N/A"}</p>
-        <p><b>Nearby Places:</b> ${nearbyHtml}</p>
-        <p><b>Rules:</b> ${rulesHtml}</p>
+        <p><b>📍 Location:</b> ${t.location}</p>
+        <p><b>🏠 Address:</b> ${t.address || "Address not available"}</p>
+        <p><b>📖 Description:</b> ${t.description || "No description available"}</p>
+        ${t.pdfPath ? `<p><b>📄 Documentation:</b> <a href="${t.pdfPath}" target="_blank">View Temple Guide (PDF)</a></p>` : ''}
+        <p><b>🗺️ Nearby Places:</b></p>
+        ${nearbyHtml}
+        <p><b>📜 Temple Rules:</b></p>
+        ${rulesHtml}
 
         <!-- Ask AI Section -->
-        <button class="ask-btn">Ask AI about temple</button>
-        <div class="ask-section" style="display:none; margin-top:10px;">
-          <input type="text" placeholder="Ask a question..." class="ask-input"/>
-          <button class="ask-submit">Ask</button>
-          <div class="ask-answers" style="margin-top:10px;"></div>
+        <button class="ask-btn">
+          <span>🤖</span>
+          <span>Ask AI about this temple</span>
+        </button>
+        <div class="ask-section" style="display:none;">
+          <div class="sample-questions">
+            <h4 class="sample-title">💡 Sample Questions:</h4>
+            <div class="question-buttons">
+              <button class="sample-question-btn" data-question="Tell me about festivals celebrated in this temple">🎉 Festivals</button>
+              <button class="sample-question-btn" data-question="Explain the pastimes and stories associated with this temple">📖 Pastimes & Stories</button>
+              <button class="sample-question-btn" data-question="Tell me about nearby places and attractions around this temple">🗺️ Nearby Places</button>
+              <button class="sample-question-btn" data-question="Explain about this temple in Hindi language">🌐 Hindi Language</button>
+            </div>
+          </div>
+          <div class="ask-input-group">
+            <input type="text" placeholder="Ask anything about this temple..." class="ask-input"/>
+            <button class="ask-submit"><span>💬</span><span>Ask</span></button>
+          </div>
+          <div class="ask-answers"></div>
         </div>
       `;
 
-      // Toggle Ask AI section
+      // Select AI section elements
       const askBtn = templeDiv.querySelector(".ask-btn");
       const askSection = templeDiv.querySelector(".ask-section");
       const askInput = templeDiv.querySelector(".ask-input");
       const askSubmit = templeDiv.querySelector(".ask-submit");
       const askAnswers = templeDiv.querySelector(".ask-answers");
 
+      // Toggle AI section
       askBtn.addEventListener("click", () => {
-        askSection.style.display = askSection.style.display === "none" ? "block" : "none";
-        askInput.focus();
+        const isVisible = askSection.style.display !== "none";
+        askSection.style.display = isVisible ? "none" : "block";
+        askBtn.innerHTML = isVisible
+          ? `<span>🤖</span> <span>Ask AI about this temple</span>`
+          : `<span>❌</span> <span>Close AI Chat</span>`;
+        if (!isVisible) askInput.focus();
       });
 
-      // Handle Ask AI
+      // Handle sample questions
+      const sampleQuestionBtns = templeDiv.querySelectorAll(".sample-question-btn");
+      sampleQuestionBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const question = btn.getAttribute("data-question");
+          askInput.value = question;
+          askInput.focus();
+          handleAsk(); // Auto-submit when clicking sample question
+        });
+      });
+
+      // Ask handler
       async function handleAsk() {
         const question = askInput.value.trim();
-        if (!question) return;
+        if (!question) {
+          showMessage("Please enter a question first!", "error");
+          askInput.focus();
+          return;
+        }
 
         askSubmit.disabled = true;
+        askSubmit.textContent = "⏳ Thinking...";
+
         const answerDiv = document.createElement("div");
-        answerDiv.style.marginTop = "8px";
-        answerDiv.textContent = `Q: ${question} → Thinking... ⏳`;
+        answerDiv.className = "answer-item";
+        answerDiv.innerHTML = `
+          <div class="question">❓ ${question}</div>
+          <div class="answer loading">🤖 AI is thinking...</div>
+        `;
         askAnswers.appendChild(answerDiv);
+        answerDiv.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
         try {
           const res = await fetch("/ask", {
@@ -89,148 +141,42 @@ async function searchTemples() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question, templeId: t._id })
           });
+
+          if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
+
           const data = await res.json();
-          answerDiv.textContent = `Q: ${question} → ${data.answer || "No answer found."}`;
+          const answerElement = answerDiv.querySelector(".answer");
+          answerElement.className = "answer";
+          answerElement.textContent = `💡 ${data.answer || "I couldn't find specific information about that."}`;
         } catch (err) {
-          answerDiv.textContent = `Error: ${err.message}`;
+          console.error("AI Error:", err);
+          const answerElement = answerDiv.querySelector(".answer");
+          answerElement.className = "answer error";
+          answerElement.textContent = "❌ Sorry, I couldn't process your question right now.";
         } finally {
           askSubmit.disabled = false;
+          askSubmit.textContent = "💬 Ask";
           askInput.value = "";
         }
       }
 
+      // Events for manual questions
       askSubmit.addEventListener("click", handleAsk);
       askInput.addEventListener("keypress", (e) => {
-        if (e.key === "Enter") handleAsk();
-      });
-
-      resultsDiv.appendChild(templeDiv);
-    });
-  } catch (err) {
-    console.error(err);
-    resultsDiv.innerHTML = `<p style="color:red;">Error: ${err.message}</p>`;
-  }
-}
-
-// Attach event after DOM loaded
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("searchBtn").addEventListener("click", searchTemples);
-});
-// js/script.js
-
-async function searchTemples() {
-  const location = document.getElementById("location").value.trim();
-  const name = document.getElementById("name").value.trim();
-  const resultsDiv = document.getElementById("results");
-
-  if (!location) {
-    alert("Please enter a location (required).");
-    return;
-  }
-
-  let url = `/api/temples/search?location=${encodeURIComponent(location)}`;
-  if (name) url += `&name=${encodeURIComponent(name)}`;
-
-  try {
-    resultsDiv.innerHTML = "<p>Searching temples... ⏳</p>";
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
-    const data = await res.json();
-    const temples = data.data || [];
-
-    resultsDiv.innerHTML = "";
-    if (temples.length === 0) {
-      resultsDiv.innerHTML = "<p>No temples found 🙏</p>";
-      return;
-    }
-
-    temples.forEach(t => {
-      const templeDiv = document.createElement("div");
-      templeDiv.className = "temple";
-
-      // Nearby Places HTML
-      const nearbyHtml = (t.nearbyPlaces?.length > 0)
-        ? `<ul>${t.nearbyPlaces.map(p => 
-            `<li>${p.name} - <a href="${p.googleMapsLink}" target="_blank" rel="noopener noreferrer">Map</a></li>`
-          ).join("")}</ul>`
-        : "<ul><li>N/A</li></ul>";
-
-      // Rules HTML
-      const rulesHtml = (t.rules?.length > 0)
-        ? `<ul>${t.rules.map(r => `<li>${r}</li>`).join("")}</ul>`
-        : "<ul><li>N/A</li></ul>";
-
-      templeDiv.innerHTML = `
-        <h3>${t.name}</h3>
-        <p><b>Location:</b> ${t.location}</p>
-        <p><b>Address:</b> ${t.address || "N/A"}</p>
-        <p><b>Description:</b> ${t.description || "N/A"}</p>
-        <p><b>PDF:</b> ${t.pdfPath ? `<a href="${t.pdfPath}" target="_blank">View PDF</a>` : "N/A"}</p>
-        <p><b>Nearby Places:</b> ${nearbyHtml}</p>
-        <p><b>Rules:</b> ${rulesHtml}</p>
-
-        <!-- Ask AI Section -->
-        <button class="ask-btn">Ask AI about temple</button>
-        <div class="ask-section" style="display:none; margin-top:10px;">
-          <input type="text" placeholder="Ask a question..." class="ask-input"/>
-          <button class="ask-submit">Ask</button>
-          <div class="ask-answers" style="margin-top:10px;"></div>
-        </div>
-      `;
-
-      // Toggle Ask AI section
-      const askBtn = templeDiv.querySelector(".ask-btn");
-      const askSection = templeDiv.querySelector(".ask-section");
-      const askInput = templeDiv.querySelector(".ask-input");
-      const askSubmit = templeDiv.querySelector(".ask-submit");
-      const askAnswers = templeDiv.querySelector(".ask-answers");
-
-      askBtn.addEventListener("click", () => {
-        askSection.style.display = askSection.style.display === "none" ? "block" : "none";
-        askInput.focus();
-      });
-
-      // Handle Ask AI
-      async function handleAsk() {
-        const question = askInput.value.trim();
-        if (!question) return;
-
-        askSubmit.disabled = true;
-        const answerDiv = document.createElement("div");
-        answerDiv.style.marginTop = "8px";
-        answerDiv.textContent = `Q: ${question} → Thinking... ⏳`;
-        askAnswers.appendChild(answerDiv);
-
-        try {
-          const res = await fetch("/ask", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question, templeId: t._id })
-          });
-          const data = await res.json();
-          answerDiv.textContent = `Q: ${question} → ${data.answer || "No answer found."}`;
-        } catch (err) {
-          answerDiv.textContent = `Error: ${err.message}`;
-        } finally {
-          askSubmit.disabled = false;
-          askInput.value = "";
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleAsk();
         }
-      }
-
-      askSubmit.addEventListener("click", handleAsk);
-      askInput.addEventListener("keypress", (e) => {
-        if (e.key === "Enter") handleAsk();
       });
 
       resultsDiv.appendChild(templeDiv);
     });
+
+    resultsDiv.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
-    console.error(err);
-    resultsDiv.innerHTML = `<p style="color:red;">Error: ${err.message}</p>`;
+    console.error("Search Error:", err);
+    loader.style.display = "none";
+    searchBtn.disabled = false;
+    showMessage("Something went wrong while searching. Please try again 🙏", "error");
   }
 }
-
-// Attach event after DOM loaded
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("searchBtn").addEventListener("click", searchTemples);
-});
